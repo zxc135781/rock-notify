@@ -45,6 +45,18 @@
 
 确保仓库的 Actions 功能已启用。首次运行后，后续会按定时自动执行。
 
+### 4. 保持定时任务不被自动禁用
+
+GitHub 规定：公开仓库连续 60 天没有任何仓库活动（提交、ref 更新等）时，会自动禁用所有 `schedule` 定时工作流；仅仅"工作流有运行"并不算仓库活动。
+
+仓库内置了 `keep-alive.yml` 保活任务：
+
+- 每周一 UTC 03:23（北京时间 11:23）运行，也可在 Actions 页面手动触发（workflow_dispatch）
+- 每次运行会更新 `.keepalive/last-activity` 并提交推送到 `main`，产生一次真实提交，从而重置 60 天计时
+- 依赖 `permissions: contents: write`（已配置），无需额外 Secrets
+
+如果仓库被禁用，在 Actions 页面选中对应工作流点击 **Enable workflow** 即可恢复，恢复后保活任务会继续生效。
+
 ## 🧪 本地测试
 
 ```bash
@@ -64,8 +76,11 @@ python scraper.py
 ```
 rock-notify/
 ├── scraper.py                 # 爬虫脚本
-├── requirements.txt           # Python 依赖
+├── requirements.txt           # Python 依赖（宽松版本范围）
+├── requirements-lock.txt      # 锁定版本的依赖清单（Actions 使用）
 ├── .github/workflows/
-│   └── notify.yml             # GitHub Actions 定时任务
+│   ├── notify.yml             # 定时抓取并推送
+│   └── keep-alive.yml         # 每周提交心跳文件，防止定时工作流被禁用
+├── .keepalive/last-activity   # 保活心跳文件（由 keep-alive.yml 自动更新）
 └── README.md                  # 本文件
 ```

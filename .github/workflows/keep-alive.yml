@@ -2,21 +2,36 @@ name: Keep Alive
 
 on:
   schedule:
-    # 每月1号运行，防止60天不活跃导致定时工作流被暂停
-    - cron: '0 2 1 * *'
+    # 每周一 UTC 03:23（北京时间 11:23）运行一次，避开整点高负载时段。
+    # 每次运行都会提交一个带时间戳的心跳文件，产生真实的仓库活动，
+    # 以此重置 GitHub 公开仓库「60 天无仓库活动自动禁用定时工作流」的计时。
+    - cron: '23 3 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Keep alive
+      - name: Write heartbeat
         run: |
-          git tag -f keep-alive HEAD
-          git push -f origin keep-alive
+          mkdir -p .keepalive
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .keepalive/last-activity
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .keepalive/last-activity
+          git commit -m "chore: keepalive heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push
